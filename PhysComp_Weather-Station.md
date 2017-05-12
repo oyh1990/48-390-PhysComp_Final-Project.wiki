@@ -21,6 +21,8 @@ This weather station uses IFTTT to trigger the photon every 15 minutes to update
 ![](http://i.imgur.com/3vs49Sn.jpg)
 ![](http://i.imgur.com/hiUpnuN.jpg)
 
+[![video here](http://i.imgur.com/FCekhly.jpg)](https://www.youtube.com/watch?v=RKkycJFMn8s&feature=youtu.be)
+
 ## Code
 The code is run through the particle device through the cloud and different settings are setup for specific triggers that comes from IFTTT. 
 

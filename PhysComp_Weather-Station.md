@@ -16,6 +16,7 @@ The main goal of this project was to make a small weather station that can infor
 ## Process
 This weather station uses IFTTT to trigger the photon every 15 minutes to update the weather information. The numerical temperature value and the condition outside is printed on the LCD board. The servo has a clock arm that points at one of the 4 cells that indicate in which range the current temperature sits in. The 4 cells are different temperature thresholds indicating if the weather outside is hot, warm, cool, or cold. The cells also have led behind that blinks. 
 
+![](http://i.imgur.com/FCekhly.jpg)
 ![](http://i.imgur.com/2DZ4Tbk.jpg)
 ![](http://i.imgur.com/3vs49Sn.jpg)
 ![](http://i.imgur.com/hiUpnuN.jpg)

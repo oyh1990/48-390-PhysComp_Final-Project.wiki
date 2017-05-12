@@ -19,240 +19,202 @@ This weather station uses IFTTT to trigger the photon every 15 minutes to update
 ## Code
 The code is run through the particle device through the cloud and different settings are setup for specific triggers that comes from IFTTT. 
 
+> #if defined (PARTICLE)
+> #else
+> #include <Wire.h>
+> #endif
+> #include <string>
 
-'#if defined (PARTICLE)
-#else
-#include <Wire.h>
-#endif
-#include <string>
+> #include "Grove_LCD_RGB_Backlight.h"
+> #include "Adafruit_Sensor.h"
+> #include "Adafruit_BMP280.h"
 
-#include "Grove_LCD_RGB_Backlight.h"
-#include "Adafruit_Sensor.h"
-#include "Adafruit_BMP280.h"
+> Adafruit_BMP280 bmp; // I2C
 
-Adafruit_BMP280 bmp; // I2C
+> rgb_lcd lcd;
 
-rgb_lcd lcd;
+> Servo myservo;
+> int servoPin = A4;
+> int servoPos = 0;
 
-Servo myservo;
-int servoPin = A4;
-int servoPos = 0;
+> int ledR = D4;
+> int ledG = D5;
+> int ledB = D6;
+> int ledW = D7;
 
-int ledR = D4;
-int ledG = D5;
-int ledB = D6;
-int ledW = D7;
+> int hotTol = 27;
+> int chillTol = 15;
+> int coldTol = 5;
 
-int hotTol = 27;
-int chillTol = 15;
-int coldTol = 5;
+> // Update to reflect current pressure at sea level
+> float seaLevelhPa = 1035.7;
 
-Timer timer(5000, checkEnvironment);
+> int t = 20, tH = 20, tL = 20;
+> String todayCondition = "clear";
+> String condition = "clear";
 
-// Update to reflect current pressure at sea level
-float seaLevelhPa = 1035.7;
+> int r = 255, g = 255, b = 255;
 
-int t = 20, tH = 20, tL = 20;
-String todayCondition = "clear";
-String condition = "clear";
+> void setup() {
+>   Serial.begin(9600);
 
-int r = 255, g = 255, b = 255;
+>   Particle.publish("DEBUG", "starting...");
 
-void setup() {
-  Serial.begin(9600);
+>   pinMode(ledR, OUTPUT);
+>   pinMode(ledG, OUTPUT);
+>   pinMode(ledB, OUTPUT);
+>   pinMode(ledW, OUTPUT);
 
-  Particle.publish("DEBUG", "starting...");
+>   myservo.attach(servoPin);
+>   myservo.write(0);
 
-  pinMode(ledR, OUTPUT);
-  pinMode(ledG, OUTPUT);
-  pinMode(ledB, OUTPUT);
-  pinMode(ledW, OUTPUT);
+>   lcd.begin(16, 2);
 
-  myservo.attach(servoPin);
-  myservo.write(0);
+>   Particle.publish("DEBUG", "started!");
 
-  lcd.begin(16, 2);
+>   Particle.subscribe("now", tempHandler);
+>   Particle.subscribe("rain", tempHandler);
+>   Particle.subscribe("snow", tempHandler);
+>   Particle.subscribe("cloudy", tempHandler);
+>   Particle.subscribe("clear", tempHandler);
 
-  if (bmp.begin()) {
-    Particle.publish("DEBUG", "starting the environment timer...");
-    /*timer.start();*/
-  }
-  else {
-    Particle.publish("WARN", "Could not find a valid BMP280 sensor, check wiring!");
-  }
+>   Time.zone(-4);
+> }
 
-  Particle.publish("DEBUG", "started!");
+> void loop() {
+>   Particle.syncTime();
+>   lcd.setRGB(r, g, b);
+>   myservo.write(servoPos);
+>   digitalWrite(ledR, LOW);
+>   digitalWrite(ledG, LOW);
+>   digitalWrite(ledB, LOW);
+>   digitalWrite(ledW, LOW);
+>   delay(15);
 
-  Particle.subscribe("now", tempHandler);
-  Particle.subscribe("rain", tempHandler);
-  Particle.subscribe("snow", tempHandler);
-  Particle.subscribe("cloudy", tempHandler);
-  Particle.subscribe("clear", tempHandler);
+>   if (t > hotTol) {
+>     servoPos = 157.5;
+>     digitalWrite(ledR, HIGH);
+>     delay(15);
+>   }
 
-  Time.zone(-4);
-}
+>   else if (t <= hotTol && t > chillTol) {
+>     servoPos = 112.5;
+>     digitalWrite(ledG, HIGH);
+>     delay(15);
+>   }
 
-void loop() {
-  Particle.syncTime();
-  /*Serial.println(Time.timeStr());
+>   else if (t <= chillTol && t > coldTol) {
+>     servoPos = 67.5;
+>     digitalWrite(ledB, HIGH);
+>     delay(15);
+>   }
 
-  Serial.print("temperature is ");
-  Serial.print(t);
-  Serial.println("*C");
-	delay(1000);
-  Serial.println(String(r) + ", " + String(g) + ", " + String(b));*/
-  lcd.setRGB(r, g, b);
-  myservo.write(servoPos);
-  digitalWrite(ledR, LOW);
-  digitalWrite(ledG, LOW);
-  digitalWrite(ledB, LOW);
-  digitalWrite(ledW, LOW);
-  delay(15);
+>   else if (t <= coldTol) {
+>     servoPos = 22.5;
+>     digitalWrite(ledW, HIGH);
+>     delay(15);
+>   }
 
-  if (t > hotTol) {
-    /*Serial.println("hot");*/
-    servoPos = 157.5;
-    /*lcd.setRGB(255, 0, 0);*/
-    digitalWrite(ledR, HIGH);
-    delay(15);
-  }
+>   printInit();
+>   delay(2000);
 
-  else if (t <= hotTol && t > chillTol) {
-    /*Serial.println("nice");*/
-    servoPos = 112.5;
-    /*lcd.setRGB(0, 255, 0);*/
-    digitalWrite(ledG, HIGH);
-    delay(15);
-  }
+>   printTemp();
+>   delay(2000);
 
-  else if (t <= chillTol && t > coldTol) {
-    /*Serial.println("chill");*/
-    servoPos = 67.5;
-    /*lcd.setRGB(0, 0, 255);*/
-    digitalWrite(ledB, HIGH);
-    delay(15);
-  }
+>   printCond();
+>   delay(2000);
+> }
 
-  else if (t <= coldTol) {
-    /*Serial.println("cold");*/
-    servoPos = 22.5;
-    /*lcd.setRGB(255, 255, 255);*/
-    digitalWrite(ledW, HIGH);
-    delay(15);
-  }
+> void tempHandler(const char * name, const char * data) {
+>   if (strcmp(name, "now") == 0) {
+>     Serial.println("in now");
+>     Serial.println(data);
+>     String dataString = data;
+>     Serial.println(dataString);
+>     Serial.println(dataString.substring(dataString.lastIndexOf(".") + 2));
+>     String bothConditions = dataString.substring(dataString.lastIndexOf(".") + 2);
+>     Serial.println(bothConditions);
+>     todayCondition = bothConditions.substring(0, bothConditions.lastIndexOf(","));
+>     Serial.println(todayCondition);
+>     condition = bothConditions.substring(bothConditions.lastIndexOf(",") + 2);
+>     Serial.println(condition);
+>     t = dataString.toInt();
+>     Serial.println(t);
+>     tH = (dataString.substring(dataString.indexOf(",") + 2)).toInt();
+>     Serial.println(dataString.substring(dataString.indexOf(",") + 2));
+>     String tempHL = dataString.substring(dataString.indexOf(",") + 2);
+>     tL = (tempHL.substring(tempHL.indexOf(",") + 2)).toInt();
+>     Serial.println(tempHL.substring(tempHL.indexOf(",") + 2));
+>     Particle.publish("Now", String(t));
+>   }
+>   else if (strcmp(name, "rain") == 0) {
+>     r = 125;
+>     g = 0;
+>     b = 125;
+>     t = atoi(data);
+>     condition = "rain";
+>     Particle.publish("Rain", String(t));
+>   }
+>   else if (strcmp(name, "snow") == 0) {
+>     r = 0;
+>     g = 255;
+>     b = 255;
+>     t = atoi(data);
+>     condition = "snow";
+>     Particle.publish("Snow", String(t));
+>   }
+>   else if (strcmp(name, "cloudy") == 0) {
+>     r = 50;
+>     g = 50;
+>     b = 50;
+>     t = atoi(data);
+>     condition = "cloudy";
+>     Particle.publish("Cloudy", String(t));
+>   }
+>   else if (strcmp(name, "clear") == 0) {
+>     r = 255;
+>     g = 255;
+>     b = 255;
+>     t = atoi(data);
+>     condition = "clear";
+>     Particle.publish("Clear", String(t));
+>   }
+> }
 
-  printInit();
-  delay(2000);
+> void printInit() {
+>   lcd.clear();
+>   lcd.setCursor(0, 0);
+>   lcd.print("Weather Station");
+>   lcd.setCursor(0, 1);
+>   lcd.print(Time.timeStr());
+> }
 
-  printTemp();
-  delay(2000);
+> void printTemp() {
+>   lcd.clear();
+>   lcd.setCursor(0, 0);
+>   lcd.print("Temp: ");
+>   lcd.print(t);
+>   lcd.print("C");
+>   lcd.setCursor(0, 1);
+>   lcd.print("H/L : ");
+>   lcd.print(tH);
+>   lcd.print("C/");
+>   lcd.print(tL);
+>   lcd.print("C");
+> }
 
-  printCond();
-  delay(2000);
-}
+> void printCond() {
+>   lcd.clear();
+>   lcd.setCursor(0, 0);
+>   lcd.print(todayCondition);
+>   lcd.setCursor(0 , 1);
+>   lcd.print(condition);
+> }
 
-void tempHandler(const char * name, const char * data) {
-  /*Serial.println("inside handler.");*/
-  /*Serial.println(name);*/
-  if (strcmp(name, "now") == 0) {
-    Serial.println("in now");
-    Serial.println(data);
-    String dataString = data;
-    Serial.println(dataString);
-    Serial.println(dataString.substring(dataString.lastIndexOf(".") + 2));
-    String bothConditions = dataString.substring(dataString.lastIndexOf(".") + 2);
-    Serial.println(bothConditions);
-    todayCondition = bothConditions.substring(0, bothConditions.lastIndexOf(","));
-    Serial.println(todayCondition);
-    condition = bothConditions.substring(bothConditions.lastIndexOf(",") + 2);
-    Serial.println(condition);
-    t = dataString.toInt();
-    Serial.println(t);
-    tH = (dataString.substring(dataString.indexOf(",") + 2)).toInt();
-    Serial.println(dataString.substring(dataString.indexOf(",") + 2));
-    String tempHL = dataString.substring(dataString.indexOf(",") + 2);
-    tL = (tempHL.substring(tempHL.indexOf(",") + 2)).toInt();
-    Serial.println(tempHL.substring(tempHL.indexOf(",") + 2));
-    Particle.publish("Now", String(t));
-  }
-  else if (strcmp(name, "rain") == 0) {
-    /*Serial.println("in rain");*/
-    r = 125;
-    g = 0;
-    b = 125;
-    t = atoi(data);
-    condition = "rain";
-    Particle.publish("Rain", String(t));
-  }
-  else if (strcmp(name, "snow") == 0) {
-    /*Serial.println("in snow");*/
-    r = 0;
-    g = 255;
-    b = 255;
-    t = atoi(data);
-    condition = "snow";
-    Particle.publish("Snow", String(t));
-  }
-  else if (strcmp(name, "cloudy") == 0) {
-    /*Serial.println("in cloudy");*/
-    r = 50;
-    g = 50;
-    b = 50;
-    t = atoi(data);
-    condition = "cloudy";
-    Particle.publish("Cloudy", String(t));
-  }
-  else if (strcmp(name, "clear") == 0) {
-    /*Serial.println("in clear");*/
-    r = 255;
-    g = 255;
-    b = 255;
-    t = atoi(data);
-    condition = "clear";
-    Particle.publish("Clear", String(t));
-  }
-}
+> float cToF(float c) {
+>   return c * 9/5 + 32;
+> }
 
-void checkEnvironment() {
-  Particle.publish("environment/temperature", String(cToF(bmp.readTemperature())));
-  Particle.publish("environment/pressure", String(pToHg(bmp.readPressure())));
-  Particle.publish("environment/altitude", String(bmp.readAltitude(seaLevelhPa)));
-}
-
-void printInit() {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Weather Station");
-  lcd.setCursor(0, 1);
-  lcd.print(Time.timeStr());
-}
-
-void printTemp() {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Temp: ");
-  lcd.print(t);
-  lcd.print("C");
-  lcd.setCursor(0, 1);
-  lcd.print("H/L : ");
-  lcd.print(tH);
-  lcd.print("C/");
-  lcd.print(tL);
-  lcd.print("C");
-}
-
-void printCond() {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print(todayCondition);
-  lcd.setCursor(0 , 1);
-  lcd.print(condition);
-}
-
-float cToF(float c) {
-  return c * 9/5 + 32;
-}
-
-float pToHg(float p) {
-  return p/3389.39;
-}'
+> float pToHg(float p) {
+>   return p/3389.39;
+> }
